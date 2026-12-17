@@ -352,16 +352,14 @@ begin
         if not Assigned(LJSONValue) then
           Continue;
         {$ELSE}
-        if not AJSONObject.TryGetValue(TDataSetSerializeUtils.FormatCaseNameDefinition(LField.FieldName), LJSONValue) then
-          if not AJSONObject.TryGetValue(LField.FieldName, LJSONValue) then
-            LJSONValue := nil;
+        // GetValue performs an exact-name lookup, avoiding TryGetValue<T> interpreting the dot
+        // as a JSON path separator. Any FieldName with a literal dot
+        // (e.g. "Id. Mov.", "Nº. Doc.") is found correctly for all CaseNameDefinition settings.
+        LJSONValue := AJSONObject.GetValue(TDataSetSerializeUtils.FormatCaseNameDefinition(LField.FieldName));
         if not Assigned(LJSONValue) then
-        begin
-          // In case the JSON key name has dots, the native method TryGetValue doesn't find it
           LJSONValue := AJSONObject.GetValue(LField.FieldName);
-          if not Assigned(LJSONValue) then
-            Continue;
-        end;
+        if not Assigned(LJSONValue) then
+          Continue;
         {$ENDIF}
         if LJSONValue is TJSONNull then
         begin
