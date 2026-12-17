@@ -242,6 +242,7 @@ var
   LNestedDataSet: TDataSet;
   LDataSetDetails: TList<TDataSet>;
   LObjectState: string;
+  LValue: string;
   LFormatSettings: TFormatSettings;
   LKeyValues: TKeyValues;
   LTryStrToDateTime: TDateTime;
@@ -440,8 +441,27 @@ begin
             begin
               if LJsonValue.InheritsFrom(TJSONNumber) then
                 LTryStrToDateTime := StrToFloatDef(LJSONValue.Value, 0)
-              else if not TryStrToDateTime(VarToStr(LJSONValue.Value), LTryStrToDateTime) then
-                LTryStrToDateTime := ISO8601ToDate(LJSONValue.Value, FConfig.DateInputIsUTC);
+              else
+              begin
+                LValue := VarToStr(LJSONValue.Value);
+                // Start from the global settings: LFormatSettings is shared by all
+                // branches of this case and is never fully initialized.
+                LFormatSettings := FormatSettings;
+                if FConfig.Import.FormatDate <> '' then
+                begin
+                  LFormatSettings.ShortDateFormat := FConfig.Import.FormatDate;
+                  if Pos('/', FConfig.Import.FormatDate) > 0 then
+                    LFormatSettings.DateSeparator := '/'
+                  else if Pos('-', FConfig.Import.FormatDate) > 0 then
+                    LFormatSettings.DateSeparator := '-';
+                end;
+                // Retry chain: configured date format first, then the global
+                // settings, and ISO 8601 only as a last resort (it raises on
+                // invalid input, so it must never be the first attempt).
+                if not TryStrToDate(LValue, LTryStrToDateTime, LFormatSettings) then
+                  if not TryStrToDateTime(LValue, LTryStrToDateTime) then
+                    LTryStrToDateTime := ISO8601ToDate(LValue, FConfig.DateInputIsUTC);
+              end;
               LField.AsDateTime := DateOf(LTryStrToDateTime);
             end;
           TFieldType.ftTimeStamp, TFieldType.ftDateTime:
